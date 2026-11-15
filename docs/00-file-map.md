@@ -1,25 +1,25 @@
 # 轻舟 RPC 文件级任务拆分表（File Map）
 
-> 本文是**任务分配与实现顺序的唯一依据**。三个人按此表并行开工，做到「文件级不重叠」。
+> 本文是**实现顺序与文件归属的唯一依据**。按模块切分、按阶段推进，做到「一个文件只有一个归属」。
 >
-> 作者：顾图南（架构） · 版本：v1
+> 作者：陈家齐 · 版本：v1
 > 契约状态：`src/**/*.h` **全部冻结**（37 个公共头 + `net/platform.h`，共 38 个头文件，已在 MSVC 14.51 下编译通过）。
-> 任何人发现头文件需要改动，**必须先找顾图南**，不得自行修改——否则三人会同时改同一个契约文件而互相覆盖。
+> 任何人（包括三个月后的我）发现头文件需要改动，**必须先改契约、再改实现**——否则实现会为了迁就现状打补丁，改到最后契约和实现对不上。
 
 ---
 
-## 0. 角色与范围
+## 0. 模块与范围
 
-| 成员 | 负责范围 | 文件数 | 关键交付 |
+| 模块 | 负责范围 | 文件数 | 关键交付 |
 | --- | --- | --- | --- |
-| **韩渡川** | 构建系统 + 单元测试 + 脚本 + `common/` 实现 + README 门面 | 7 `.cpp` + CMake + 11 测试 + 4 脚本 | 一条命令能构建、能跑测试 |
-| **霍承钧** | `net/` `serialize/` `protocol/` `server/` `client/` `registry/` 全部实现 | 28 `.cpp` | 框架本体可编译、可运行 |
-| **苏映棠** | `codegen/qzcodegen/`（Python）+ `generated/` 产物 + `example/` + 前端页 | 9 `.py` + `__init__.py` + 2 生成物 + 6 示例 + 1 HTML | IDL 能生成、Demo 能跑通、页面能演示 |
-| **顾图南** | 全部 `docs/` + 全部 `src/**/*.h`（契约）+ `idl/*.qz` | 37 `.h` + 1 平台头 + 6 `.md` + 1 `.qz` | 契约冻结、文档可交付 |
+| **契约与文档** | 全部 `docs/` + `src/**/*.h` + `idl/*.qz` | 38 个头文件 + 6 `.md` + 1 `.qz` | 契约冻结、文档可交付 |
+| **构建与测试** | 构建系统 + 单元测试 + 脚本 + `common/` 实现 + README | 7 `.cpp` + CMake + 11 测试 + 4 脚本 | 一条命令能构建、能跑测试 |
+| **框架本体** | `net/` `serialize/` `protocol/` `server/` `client/` `registry/` 全部实现 | 28 `.cpp` | 可编译、可运行 |
+| **生成器与示例** | `codegen/qzcodegen/` + `generated/` 产物 + `example/` + 前端页 | 9 `.py` + 2 生成物 + 6 示例 + 1 HTML | IDL 能生成、Demo 能跑通 |
 
-> **并行安全性论证**：三人的写文件集合**两两不相交**；唯一的依赖是"头文件存在"（已满足）
-> 与"common 实现存在"（只影响**链接**，不影响**编译**）。因此三人可以**同时开工**，
-> 不需要有人先等别人的文件落地。
+> **为什么要按文件切分**：四个模块的写文件集合**两两不相交**；唯一的依赖是「头文件存在」（已满足）
+> 与「common 实现存在」（只影响**链接**，不影响**编译**）。这类切分的意义不是「多人并行」，
+> 而是**每次只在一个模块里切上下文**：动手之前不用同时记住两套约定，回头的次数也就少了。
 
 ---
 
@@ -42,38 +42,38 @@
 > **每张表的「阶段」列就是这个文件最晚可以开工的阶段**；同一阶段内**按表的行序**决定先后
 > （行序已经把"谁先编译通过"排好了，比如 `C-05 buffer.cpp` 排第一是因为 net 层全部文件都要它）。
 
-各阶段的分工（**同一个文件只出现在一个阶段**，所以三个人不会撞）：
+各阶段要落的文件（**同一个文件只出现在一个阶段**，所以不会出现「改到一半又要回头改」）：
 
 ```
-P0 设计契约（顾图南）
+P0 设计契约
   docs/*.md + src/**/*.h + idl/echo.qz + platform.h
   闸门：37 头 /W4 /WX 零警告；契约冻结（改动需走 §11 流程）
 
 P1 内核实现
-  韩渡川：CMakeLists.txt + common/*.cpp + tests/{test_endian,test_buffer,
+  构建/测试：CMakeLists.txt + common/*.cpp + tests/{test_endian,test_buffer,
           test_writer_reader,test_timer_queue,test_codec,test_frame_metadata}.cpp
-  霍承钧：net/{platform,socket_util,poller,event_loop,channel,timer_queue,
+  框架本体：net/{platform,socket_util,poller,event_loop,channel,timer_queue,
           thread_pool,acceptor,connector,connection}.cpp
-  苏映棠：codegen/{diagnostics,lexer,ast_nodes,parser,semantic,methodid}.py
+  生成器/示例：codegen/{diagnostics,lexer,ast_nodes,parser,semantic,methodid}.py
           + tests/{test_parser,test_semantic,test_methodid}.py
 
 P2 运行时实现
-  霍承钧：serialize/*.cpp（5）+ protocol/{frame,codec}.cpp
+  框架本体：serialize/*.cpp（5）+ protocol/{frame,codec}.cpp
           + server/*.cpp（4）+ client/*.cpp（5）+ registry/*.cpp（2）
-  苏映棠：codegen/{naming,cpp_generator,__main__}.py + generated/echo.qz.{h,cpp}
+  生成器/示例：codegen/{naming,cpp_generator,__main__}.py + generated/echo.qz.{h,cpp}
           + tests/{test_golden.py,fixtures/kitchen_sink.qz}
-  韩渡川：CI 编译门脚本（doc 04 §8.3）+ tests/{test_thread_pool,
+  构建/测试：CI 编译门脚本（doc 04 §8.3）+ tests/{test_thread_pool,
           test_load_balancer,test_service_registry,test_dispatcher}.cpp
 
 P3 示例与演示
-  苏映棠：example/{echo_service_impl,echo_server,echo_client,registry_main}
+  生成器/示例：example/{echo_service_impl,echo_server,echo_client,registry_main}
           + example/conf/*.conf + example/web/index.html
-  韩渡川：scripts/{build,demo}.ps1 + scripts/build.sh + example/CMakeLists.txt
+  构建/测试：scripts/{build,demo}.ps1 + scripts/build.sh + example/CMakeLists.txt
 
 P4 验收
-  韩渡川：tests/test_e2e_echo.cpp（含乱序用例）+ scripts/bench.ps1
+  构建/测试：tests/test_e2e_echo.cpp（含乱序用例）+ scripts/bench.ps1
           + CI 检查项（doc 02 §8）+ README 门面 + 双平台验证
-  全员：修 bug、补测试、压测数据入档
+  收尾：修 bug、补测试、压测数据入档
 ```
 
 > 阶段之间是**闸门**关系，不是时间关系：P1 的 `test_codec` 不过，就不该开始 P2 的
@@ -81,7 +81,7 @@ P4 验收
 
 ---
 
-## 2. `common/` — 基础设施（负责：韩渡川）
+## 2. `common/` — 基础设施
 
 | # | 路径 | 实现要点 | 被谁依赖 | 阶段 |
 | --- | --- | --- | --- | :-: |
@@ -89,15 +89,15 @@ P4 验收
 | C-02 | `src/common/time_util.cpp` | `steady_clock` 做 `NowMs/NowUs`；测试偏移量用 `std::atomic<int64_t>`；`FormatUnixMs` 用 `localtime_s`(Win)/`localtime_r`(POSIX)，**必须在 .cpp 里 `#ifdef`** | 全模块 | P1 |
 | C-03 | `src/common/status.cpp` | `StatusCodeName` 用 `switch`（不用数组，防越界）；`Status::ToString` 拼 `"Name: message"` | 全模块 | P1 |
 | C-04 | `src/common/string_util.cpp` | `Fnv1a64` 逐字节；`Format` 用 `vsnprintf` 两段式（先探长度再分配）；`HexDecode` 严格校验 | codegen 交叉验证、protocol | P1 |
-| C-05 | `src/common/buffer.cpp` | 扩容策略：`EnsureWritable` 时先 `Compact()`，仍不够则容量翻倍到 `max(2*cap, read+write+n)`；**例外**：`capacity()==0` 时首次扩容以 `kDefaultInitialCapacity` 为下限（否则会 3→6→12 小步增长，见 `buffer.h` 注释）；`RetrieveAll` 直接把双下标归零 | net、protocol | **P1 最先**（霍承钧一开工就需要） |
+| C-05 | `src/common/buffer.cpp` | 扩容策略：`EnsureWritable` 时先 `Compact()`，仍不够则容量翻倍到 `max(2*cap, read+write+n)`；**例外**：`capacity()==0` 时首次扩容以 `kDefaultInitialCapacity` 为下限（否则会 3→6→12 小步增长，见 `buffer.h` 注释）；`RetrieveAll` 直接把双下标归零 | net、protocol | **P1 最先**（net 层一开工就需要） |
 | C-06 | `src/common/config.cpp` | 逐行状态机：`[section]` / `key=value` / 整行注释 / 行内 `#`（支持 `\#` 转义）/ 可选引号；section 与 key 转小写；错误带 `line N` | server_options、client_options | P1 |
 | C-07 | `src/common/metrics.cpp` | `Histogram::Observe` 用 `BitScanReverse`-等价逻辑定位桶（`while (v >>= 1) ++i`）；`Percentile` 在桶内取桶上界；`DumpText` 输出 `# HELP/# TYPE` + 值 | server、client | P1 |
 
-> ⚠️ **C-05 是全员的编译期依赖里最紧的一个**，建议韩渡川在 P1 一开工就先做它。
+> ⚠️ **C-05 是全项目编译期依赖里最紧的一个**，建议 P1 一开工就先做它。
 
 ---
 
-## 3. `net/` — 网络层（负责：霍承钧）
+## 3. `net/` — 网络层
 
 | # | 路径 | 实现要点 | 被谁依赖 | 阶段 |
 | --- | --- | --- | --- | :-: |
@@ -124,7 +124,7 @@ P4 验收
 
 ---
 
-## 4. `serialize/` — 序列化层（负责：霍承钧）
+## 4. `serialize/` — 序列化层
 
 | # | 路径 | 实现要点 | 被谁依赖 | 阶段 |
 | --- | --- | --- | --- | :-: |
@@ -143,7 +143,7 @@ P4 验收
 
 ---
 
-## 5. `protocol/` — 协议层（负责：霍承钧）
+## 5. `protocol/` — 协议层
 
 | # | 路径 | 实现要点 | 被谁依赖 | 阶段 |
 | --- | --- | --- | --- | :-: |
@@ -155,7 +155,7 @@ P4 验收
 
 ---
 
-## 6. `server/` — 服务端编排（负责：霍承钧）
+## 6. `server/` — 服务端编排
 
 | # | 路径 | 实现要点 | 被谁依赖 | 阶段 |
 | --- | --- | --- | --- | :-: |
@@ -184,7 +184,7 @@ P4 验收
 
 ---
 
-## 7. `client/` + `registry/`（负责：霍承钧）
+## 7. `client/` + `registry/`
 
 | # | 路径 | 实现要点 | 被谁依赖 | 阶段 |
 | --- | --- | --- | --- | :-: |
@@ -204,7 +204,7 @@ P4 验收
 
 ---
 
-## 8. `codegen/` — 代码生成器（负责：苏映棠）
+## 8. `codegen/` — 代码生成器
 
 | # | 路径 | 实现要点 | 被谁依赖 | 阶段 |
 | --- | --- | --- | --- | :-: |
@@ -221,7 +221,7 @@ P4 验收
 
 ---
 
-## 9. `example/` + `generated/` + 前端页（负责：苏映棠）
+## 9. `example/` + `generated/` + 前端页
 
 | # | 路径 | 实现要点 | 被谁依赖 | 阶段 |
 | --- | --- | --- | --- | :-: |
@@ -235,7 +235,7 @@ P4 验收
 
 ---
 
-## 10. 构建 / 测试 / 脚本（负责：韩渡川）
+## 10. 构建 / 测试 / 脚本
 
 | # | 路径 | 实现要点 | 阶段 |
 | --- | --- | --- | :-: |
@@ -281,9 +281,9 @@ endif()
 
 ---
 
-## 11. 契约冻结清单（顾图南所有，任何人不得修改）
+## 11. 契约冻结清单（不得随手修改）
 
-以下文件已冻结。**实现过程中若发现契约不足，必须走"提 issue → 顾图南改 → 全员同步"的流程。**
+以下文件已冻结。**实现过程中若发现契约不足，必须走"提 issue → 改契约 → 同步文档"的流程。**
 
 ```
 src/common/noncopyable.h  logger.h  time_util.h  endian.h  buffer.h
@@ -306,14 +306,14 @@ docs/*.md
 
 ---
 
-## 12. P1 开工清单（三人的第一批文件）
+## 12. P1 开工清单（第一批文件）
 
-> 不写"第一天"，是因为"第几天"取决于返工次数；**"先做这三个文件"才是稳定信息**。
+> 不写"第一天"，是因为"第几天"取决于返工次数；**"先做这几块"才是稳定信息**。
 
-| 谁 | 先做什么 | 完成标志 |
+| 模块 | 先做什么 | 完成标志 |
 | --- | --- | --- |
-| 韩渡川 | 写 `CMakeLists.txt` + `src/common/buffer.cpp` + `logger.cpp` + `time_util.cpp` | `cmake -B build` 成功；`test_buffer` 能编过（测试还没写也行） |
-| 霍承钧 | 写 `net/platform.cpp` + `socket_util.cpp` + `poller.cpp` | 能写一个 10 行的 `main` 起监听、`curl`/`telnet` 能连上 |
-| 苏映棠 | 写 `diagnostics.py` + `lexer.py` + `ast_nodes.py` | `python -c "from qzcodegen.lexer import tokenize; tokenize(open('idl/echo.qz').read())"` 能输出 token 流 |
+| 构建与 common | 写 `CMakeLists.txt` + `src/common/buffer.cpp` + `logger.cpp` + `time_util.cpp` | `cmake -B build` 成功；`test_buffer` 能编过（测试还没写也行） |
+| net 层 | 写 `net/platform.cpp` + `socket_util.cpp` + `poller.cpp` | 能写一个 10 行的 `main` 起监听、`curl`/`telnet` 能连上 |
+| codegen | 写 `diagnostics.py` + `lexer.py` + `ast_nodes.py` | `python -c "from qzcodegen.lexer import tokenize; tokenize(open('idl/echo.qz').read())"` 能输出 token 流 |
 
-三人在 P1 的第一批产出**互不依赖**，是真正的并行起步。
+这三块在 P1 的第一批产出**互不依赖**，可以先做任意一块。

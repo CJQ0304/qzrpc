@@ -2,7 +2,7 @@
 
 > 分析对象：`Tencent/phxrpc`（工作在 `D:/phxrpc/_ref_phxrpc`，只读快照）。
 > 本文所有结论均来自实际源码阅读，行号对应参考仓库快照。凡属推断，均显式标注「推断」。
-> 作者：顾图南（架构） · 版本：v1.1
+> 作者：陈家齐 · 版本：v1.1
 >
 > **路径约定**（本文件里出现的一切 `xxx/yyy.cpp:NN` 都按这条读）：
 > - 以 `phxrpc/`、`codegen/`、`plugin_boost/`、`plugin_darwin/`、`sample/` 开头的，是**相对仓库根**的路径；

@@ -2,7 +2,7 @@
 
 > 本文回答三个问题：**系统由哪些模块组成、依赖往哪个方向流、一次 RPC 在哪些线程上跑了哪些代码。**
 >
-> 作者：顾图南（架构） · 版本：v1 · 前置阅读：[`01-phxrpc-analysis.md`](01-phxrpc-analysis.md)
+> 作者：陈家齐 · 版本：v1 · 前置阅读：[`01-phxrpc-analysis.md`](01-phxrpc-analysis.md)
 
 ---
 
@@ -913,7 +913,7 @@ RegistryClient worker 线程（每 registry_poll_interval_ms，默认 3000ms）
 #### 5.2.1 已知缺陷与取舍（实现层面，明确接受）
 
 上面 §5.2 是"决定不做"，这里列的是**做了但有已知缺口**的四条。放在这里的理由：
-**主动列出已知取舍，比被评审者问出来强一个数量级**——而且每一条都写清了"为什么现在可接受"，
+**主动列出已知取舍，比被追问出来强一个数量级**——而且每一条都写清了"为什么现在可接受"，
 将来真要修也有明确的判据（什么条件下它不再可接受）。
 
 | 已知缺陷 | 具体表现 | 为什么现在可接受 | 什么条件下必须修 |
@@ -1104,7 +1104,7 @@ RegistryClient worker 线程（每 registry_poll_interval_ms，默认 3000ms）
 
 ```
 D:/phxrpc/
-├── CMakeLists.txt                  # 顶层构建（韩渡川）
+├── CMakeLists.txt                  # 顶层构建
 ├── README.md                       # 项目门面：一句话定位 + 架构图 + 快速开始
 ├── .gitignore
 ├── docs/
