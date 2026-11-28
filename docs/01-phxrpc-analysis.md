@@ -221,7 +221,7 @@ class SearchStub {
 
 `uthread_t [=]{...};` 借助 `__uthread::operator-` 重载把 lambda 塞进任务队列，拼出 `scheduler - lambda;` 的语法糖。（`README.md` 用它实现了 Google 的 Backup Requests 模式。）
 
-**定时器**：`Timer`（`network/timer.h`）是**手写的二叉小根堆**（`timer.cpp` 的 `heap_up`/`heap_down`，下标就是 `(i+1)*2` 那种教科书写法——**不是**二项堆，上一版写成"二项堆"是术语错），元素 `TimerObj` 直接持有 `UThreadSocket_t*`，且堆下标被回写进 socket（`UThreadSocketSetTimerID`），所以 `RemoveTimer` 能 O(log n) 按 id 定位。超时就把 socket 标脏，等 IO 协程被唤醒时自己发现「已超时」并退出（`IsUThreadDestory`）。**这是 phxrpc 里比较脆的一处**：socket 对象在 IO 协程与 worker 之间以裸指针流动，超时/正常返回两条路径都要正确 `free` / `UThreadLazyDestory`，`IOFunc` 里 700 行的分支几乎都在处理这个所有权问题。
+**定时器**：`Timer`（`network/timer.h`）是**手写的二叉小根堆**（`timer.cpp` 的 `heap_up`/`heap_down`，下标就是 `(i+1)*2` 那种教科书写法——**不是**二项堆，上一版写成"二项堆"是术语错），元素 `TimerObj` 直接持有 `UThreadSocket_t*`，且堆下标被回写进 socket（`UThreadSocketSetTimerID`），所以 `RemoveTimer` 能 O(log n) 按 id 定位。超时就把 socket 标脏，等 IO 协程被唤醒时自己发现「已超时」并退出（`IsUThreadDestory`）。**这是 phxrpc 里比较脆的一处**：socket 对象在 IO 协程与 worker 之间以裸指针流动，超时/正常返回两条路径都要正确 `free` / `UThreadLazyDestory`，`IOFunc`（`hsha_server.cpp:586-703`，**118 行**）里近一半的分支都在处理这个所有权问题。
 
 **为什么我们不做协程**：见 §6 决策 D-04。
 
@@ -318,7 +318,13 @@ if (!msg_handler->keep_alive() || (0 != ret)) break;
 
 **做法**：`BaseMessageHandler`（`msg/base_msg_handler.h:36-42`）定义 5 个纯虚函数：`RecvRequest`（`:36`）/ `RecvResponse`（`:37`）/ `GenRequest`（`:39`）/ `GenResponse`（`:40`）/ `keep_alive`（`:42`）。`BaseMessageHandlerFactory::Create()` 每读一个请求就造一个新 handler（`rpc/hsha_server.cpp:597`）——注意是**每请求 new 一次**，因为 handler 里存了 `version_`/`keep_alive_` 状态。
 
-`HttpProtocol`（`http/http_protocol.h:34`；收发函数全是 `static`）实现 HTTP/1.1 的收发：`RecvReqStartLine`（`:55`）/ `RecvHeaders`（`:56`）/ `RecvBody`（`:57`），`MAX_RECV_LEN = 8192`（`:37`，**行/头区上限 8KB**，而 body 只按 `Content-Length` 收，**没有整体上限**），且**不支持 `Transfer-Encoding: chunked`**（推断：`http_protocol.cpp` 里没有 chunked 分支，只有 `Content-Length` 路径）。
+`HttpProtocol`（`http/http_protocol.h:34`；收发函数全是 `static`）实现 HTTP/1.1 的收发：`RecvReqStartLine`（`:55`）/ `RecvHeaders`（`:56`）/ `RecvBody`（`:57`），`MAX_RECV_LEN = 8192`（`:37`，**行/头区上限 8KB**，同时是 `RecvBody` 里单次读的 buffer 大小；body 本体**没有整体上限**）。
+
+`RecvBody` 支持三条路径（`http_protocol.cpp:271-330`）：`Transfer-Encoding: chunked`（`:281-320`，`strcasecmp(encoding,"chunked")` 后按 rfc2616 逐 chunk 读并 `AppendContent`）、`Content-Length`、以及两者都没有时"读到连接关闭"（`:324`）。
+
+> **上一版这里写错了**：原文写的是"**不支持 chunked**（推断：`http_protocol.cpp` 里没有 chunked 分支）"。
+> 实测 `:281` 就有 `strcasecmp(encoding, "chunked")` 分支。**"没搜到"不等于"不存在"**——
+> 标了"推断"只解决诚实，不解决正确；否证一个能力必须搜到它的实现。
 
 `Call` 链路（`rpc/caller.cpp:74-137`）：
 
@@ -391,7 +397,7 @@ SearchClient::Search(req,resp)
 | L-09 | **过载即关连接**：队列满/快速拒绝都 `break` 关 socket，无协议级错误码 | `rpc/hsha_server.cpp:626-647` | 客户端只能看到「连接重置」 |
 | L-10 | **数据竞争（两处，都在热路径上）**：① `Worker::shut_down_` 是普通 `bool`，跨线程读写（`hsha_server.h:231`）；② `HshaServerQos::CanEnqueue` 的 `static default_random_engine` 被**每个请求**调用、被多个 IO 线程共享——标准对 `default_random_engine` 没有任何线程安全保证（`hsha_server.cpp:367`） | 见左列两处 | 未定义行为，TSan 必报 |
 | L-11 | **裸指针所有权混乱**：socket 以 `void* args` 在 IO 协程与 worker 之间流动，超时/正常两条路径各自 `free` | `rpc/hsha_server.cpp:705-734` | 极难维护，改动易泄漏/复释放 |
-| L-12 | **HTTP 传输开销与限制**：文本解析、`MAX_RECV_LEN=8192`（行/头区）、无 chunked、元数据只能塞 header | `http/http_protocol.h:37`、`http_protocol.cpp` | 无法承载 trace/超时/压缩的二进制语义 |
+| L-12 | **HTTP 传输开销与限制**：文本解析、`MAX_RECV_LEN=8192`（行/头区，也是 `RecvBody` 单次读的 buffer）、元数据只能塞 header（**chunked 是支持的**，见 §3.8，本条上一版误记为"无 chunked"） | `http/http_protocol.h:37`、`http_protocol.cpp:271-330` | 无法承载 trace/超时/压缩的二进制语义 |
 | L-13 | **无域名解析/DNS**：全链路 `inet_addr`，非 IPv4 字面量直接判错 | `network/socket_stream_block.cpp:115,120,210` | 只能配 IP |
 | L-14 | **无跨语言能力**：唯一对外协议是 HTTP + protobuf body，但没有正式的 IDL 契约文档与生成的 .proto 导出 | 全仓库 | 别的语言接入要自己猜 |
 | L-15 | **无内建指标输出**：`Monitor` 默认实现全空（`CreateClientMonitor` 直接 `new ClientMonitor()`），无 `/metrics`、无 P99 | `rpc/monitor_factory.cpp:51-56` | 可观测性靠用户自己写 |
