@@ -122,7 +122,7 @@ void Logger::SetAlsoLogToStderr(bool on) noexcept {
 }
 
 bool Logger::ShouldLog(Level level) const noexcept {
-  // ⚠️ 契约歧义（已上报顾图南裁决）：
+  // ⚠️ 契约歧义（裁决如下）：
   //   logger.h 的 Level 注释写"级别 N 生效时会输出所有 <= N 的日志"，
   //   但同一枚举里 kOff = 6 的注释是"关闭所有日志"。两者不能同时成立：
   //     * 按 "<=" 字面实现，SetLevel(kOff) 会输出全部级别 —— 与"关闭"正好相反；

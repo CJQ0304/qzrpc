@@ -4,7 +4,7 @@
 #   1) 零第三方依赖：全文不出现任何 find_package / FetchContent（CI 会机械检查）。
 #   2) 源文件**显式登记**，不用 file(GLOB) —— 理由见下方 QZRPC_*_SOURCES 的注释。
 #   3) 现在只有 common/ 时也必须能 configure 成功；net/serialize/protocol/server/
-#      client/registry 由霍承钧按波次补齐，文件存在才编进去。
+#      client/registry 按波次补齐，文件存在才编进去。
 #   4) 公共头零平台依赖；/utf-8 是所有目标（含测试）的硬要求。
 
 cmake_minimum_required(VERSION 3.16)
@@ -238,7 +238,7 @@ endif()
 # 生成物提交入库，example 直接编译已入库的产物，所以下面两个 target 都是**手动触发**的，
 # 不挂在默认构建里。
 #
-# 三个细节是实测踩出来的（苏映棠提供，已复核）：
+# 三个细节是实测踩出来的（已复核）：
 #   1) 必须设 PYTHONPATH=codegen：包在 codegen/qzcodegen/ 而不是仓库根，
 #      直接 `python -m qzcodegen` 会 ModuleNotFoundError；
 #   2) WORKING_DIRECTORY 必须是**仓库根**且不传 --source-root：生成物文件头里记的是

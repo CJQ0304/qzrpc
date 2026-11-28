@@ -5,7 +5,7 @@
 #   2) 多个 exe 共享同一个生成物库时容易重复链接同一个 .obj（LNK2005 / duplicate symbol）。
 # 依赖关系仍然显式（见下方 QZRPC_REGENERATE_ON_BUILD）。
 #
-# 每个可执行文件按**模块完备性**条件创建：client/ 与 registry/ 由霍承钧按波次补齐，
+# 每个可执行文件按**模块完备性**条件创建：client/ 与 registry/ 按波次补齐，
 # 某个模块还没落地时对应的 exe 只打印 STATUS 并跳过，不影响其余目标与 ctest。
 
 option(QZRPC_REGENERATE_ON_BUILD "Run codegen before building examples (needs Python)" OFF)
@@ -39,8 +39,8 @@ endif()
 # 客户端 EchoServiceStub；Stub::Echo 的实现会调 rpc::Channel::Call，所以链接这个 TU
 # 就必然需要 src/client/channel.cpp。实测报错：
 #   echo.qz.cpp.obj : error LNK2019: 无法解析的外部符号 rpc::Channel::Call(...)
-# 换句话说"生成物"把 server 与 client 绑在一起了 —— 见交付报告里给苏映棠的建议
-# （按 client/server 拆成两个 TU 可以解耦，但那是 codegen 侧的改动）。
+# 换句话说"生成物"把 server 与 client 绑在一起了（按 client/server 拆成两个 TU
+# 可以解耦，但那是 codegen 侧的改动）。
 # 这正是顶层 QZRPC_HAVE_SERVER 的定义方式（含 QZRPC_CLIENT_SOURCES）。
 
 set(QZRPC_EXAMPLE_GENERATED "${CMAKE_SOURCE_DIR}/generated/echo.qz.cpp")

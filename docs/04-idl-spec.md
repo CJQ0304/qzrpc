@@ -1490,7 +1490,7 @@ cd codegen && PYTHONPATH=. python -m unittest discover -s tests -p "test_*.py" -
 
 | 原计划 | 现状 | 说明 |
 | --- | --- | --- |
-| `test_roundtrip.py`（Python 构造 protobuf 字节喂给 C++ 的 `Decode`） | **已用更强的形式覆盖**：`.scratch/check_generated.cpp` | 纯 Python `unittest` 根本跑不了 C++ 代码，"在 Python 测试里调 C++"只能靠子进程编译 + 执行，那本质上是一个独立的集成测试，不属于 codegen 的单元测试。所以这件事挪到了 C++ 侧的 golden bytes 校验程序（`.scratch/check_generated.cpp`，**临时校验用，不入库**）：它按 protobuf 规范手工拼字节、调生成的 `Decode` 断言字段值，再 `Encode` 回去断言字节不变（顺带覆盖 §6.4 的未知字段回写）。**待办**：把它固化成 `tests/test_generated_roundtrip.cpp` 并接进 ctest（归关千锤的验收范围）。 |
+| `test_roundtrip.py`（Python 构造 protobuf 字节喂给 C++ 的 `Decode`） | **已用更强的形式覆盖**：`.scratch/check_generated.cpp` | 纯 Python `unittest` 根本跑不了 C++ 代码，"在 Python 测试里调 C++"只能靠子进程编译 + 执行，那本质上是一个独立的集成测试，不属于 codegen 的单元测试。所以这件事挪到了 C++ 侧的 golden bytes 校验程序（`.scratch/check_generated.cpp`，**临时校验用，不入库**）：它按 protobuf 规范手工拼字节、调生成的 `Decode` 断言字段值，再 `Encode` 回去断言字节不变（顺带覆盖 §6.4 的未知字段回写）。**待办**：把它固化成 `tests/test_generated_roundtrip.cpp` 并接进 ctest（属验收范围）。 |
 | `test_selfbootstrap.py`（用 codegen 处理 `idl/registry.qz`，产物应与手写的 `registry_client_proto.h` 语义一致） | **被前置条件阻塞** | 依赖 `idl/registry.qz`，仓库目前没有这个文件——注册中心的协议消息是手写在 `src/registry/registry_client_proto.h` 里的（它本身就是"生成物该长什么样"的参照物）。**待办**：补 `idl/registry.qz`，然后要么让 codegen 产物取代手写实现，要么保留手写并把该测试降级为"结构一致性对照"。 |
 
 ### 8.3 ⚠️ CI 编译门（比单元测试更重要的一条）

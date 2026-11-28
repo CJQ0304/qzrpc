@@ -66,7 +66,7 @@ endforeach()
 
 # ---------------------------------------------------------------------------
 # codegen 的 Python 单测也挂进 ctest：一条 `ctest` 同时覆盖 C++ 与 Python，
-# 关千锤的验收不需要记两套命令。
+# 验收不需要记两套命令。
 #
 # 用标准库的 unittest discover（**不用 pytest**：本机装不了第三方包）。
 # 不设 PYTHONPATH：`-s codegen/tests` 会把该目录放进 sys.path，

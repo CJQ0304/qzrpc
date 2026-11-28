@@ -475,7 +475,7 @@ class Analyzer:
                     computed = methodid.method_id(rpc.full_name)
                     if computed == 0:
                         # 0 在 Dispatcher::Register 里是"未指定"的哨兵值，会被直接拒绝
-                        # （见 server/dispatcher.h 与霍承钧的实现）。32 位空间里撞到 0 的
+                        # （见 server/dispatcher.h 的实现）。32 位空间里撞到 0 的
                         # 概率约 2^-32，但真撞上的表现是"启动期 Register 返回 false"，
                         # 排查成本远高于在这里报一行。
                         self._error(

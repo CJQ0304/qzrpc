@@ -1225,7 +1225,7 @@ class CppGenerator:
 def _bytes_note(indent: str) -> list[str]:
     """bytes 字段为什么用 ReadStringField：`reader.h` 里没有 ReadBytesField。
 
-    霍承钧确认两者是同一实现（都走 ReadLengthDelimited + assign(ptr,len)），
+    两者是同一实现（都走 ReadLengthDelimited + assign(ptr,len)），
     所以含内嵌 NUL 的二进制同样安全；这行注释是为了让读生成物的人
     不要把它当成笔误。
     """
